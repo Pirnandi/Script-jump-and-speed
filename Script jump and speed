@@ -1,0 +1,266 @@
+-- =====================
+-- GLOBAL STATE
+-- =====================
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+
+_G.Speed = _G.Speed or 30
+_G.AutoJump = _G.AutoJump or false
+Fly = Fly or false
+
+local Player = Players.LocalPlayer
+local Character, Humanoid, HRP
+local BV, BG
+
+-- =====================
+-- CHARACTER SETUP
+-- =====================
+local function SetupChar(char)
+    Character = char
+    Humanoid = char:WaitForChild("Humanoid")
+    HRP = char:WaitForChild("HumanoidRootPart")
+
+    if Fly then
+        StopFly()
+        task.wait()
+        StartFly()
+    end
+end
+
+if Player.Character then SetupChar(Player.Character) end
+Player.CharacterAdded:Connect(SetupChar)
+
+-- =====================
+-- WALKSPEED SYSTEM
+-- =====================
+RunService.Heartbeat:Connect(function()
+    if Humanoid then
+        Humanoid.WalkSpeed = _G.Speed
+    end
+end)
+
+-- =====================
+-- AUTO JUMP
+-- =====================
+task.spawn(function()
+    while task.wait(0.3) do
+        if _G.AutoJump and Humanoid then
+            Humanoid:ChangeState(Enum.HumanoidStateType.Jumping)
+        end
+    end
+end)
+
+-- =====================
+-- FLY SYSTEM (FIXED)
+-- =====================
+function StartFly()
+    if not HRP then return end
+
+    BV = Instance.new("BodyVelocity")
+    BV.MaxForce = Vector3.new(1e9,1e9,1e9)
+    BV.Velocity = Vector3.zero
+    BV.Parent = HRP
+
+    BG = Instance.new("BodyGyro")
+    BG.MaxTorque = Vector3.new(1e9,1e9,1e9)
+    BG.P = 9e4
+    BG.CFrame = HRP.CFrame
+    BG.Parent = HRP
+end
+
+function StopFly()
+    if BV then BV:Destroy() BV = nil end
+    if BG then BG:Destroy() BG = nil end
+end
+
+RunService.Heartbeat:Connect(function()
+    if Fly and BV and BG and Humanoid then
+        local cam = workspace.CurrentCamera
+        BG.CFrame = cam.CFrame
+
+        local move = Humanoid.MoveDirection
+        BV.Velocity = Vector3.new(
+            move.X * 60,
+            cam.CFrame.LookVector.Y * 60,
+            move.Z * 60
+        )
+    end
+end)
+-- =====================
+-- SIMPLE HUB UI (FOLDER STYLE)
+-- =====================
+local Player = game.Players.LocalPlayer
+local UIS = game:GetService("UserInputService")
+
+local ScreenGui = Instance.new("ScreenGui", Player.PlayerGui)
+ScreenGui.Name = "BrainrotHub"
+
+local MainFrame = Instance.new("Frame", ScreenGui)
+MainFrame.Size = UDim2.new(0,420,0,260)
+MainFrame.Position = UDim2.new(0,40,0,80)
+MainFrame.BackgroundColor3 = Color3.fromRGB(25,25,25)
+MainFrame.BorderSizePixel = 0
+MainFrame.Active = true
+MainFrame.Draggable = true
+
+-- Sidebar
+local Sidebar = Instance.new("Frame", MainFrame)
+Sidebar.Size = UDim2.new(0,120,1,0)
+Sidebar.BackgroundColor3 = Color3.fromRGB(20,20,20)
+
+-- Content
+local Content = Instance.new("Frame", MainFrame)
+Content.Position = UDim2.new(0,120,0,0)
+Content.Size = UDim2.new(1,-120,1,0)
+Content.BackgroundColor3 = Color3.fromRGB(30,30,30)
+
+-- =====================
+-- FOLDER CONTENT
+-- =====================
+local Pages = {}
+
+local function CreatePage(name)
+    local f = Instance.new("Frame", Content)
+    f.Size = UDim2.new(1,0,1,0)
+    f.Visible = false
+    Pages[name] = f
+    return f
+end
+
+local Home = CreatePage("Home")
+local Main = CreatePage("Main")
+local Auto = CreatePage("Automatically")
+local Misc = CreatePage("Misc")
+local Settings = CreatePage("Settings")
+
+Pages.Home.Visible = true
+
+-- =====================
+-- BUTTON MAKER
+-- =====================
+local function SideButton(text, order)
+    local b = Instance.new("TextButton", Sidebar)
+    b.Size = UDim2.new(1,0,0,40)
+    b.Position = UDim2.new(0,0,0,(order-1)*42)
+    b.Text = text
+    b.BackgroundColor3 = Color3.fromRGB(40,40,40)
+    b.TextColor3 = Color3.new(1,1,1)
+    b.TextScaled = true
+    return b
+end
+
+local function Switch(page)
+    for _,v in pairs(Pages) do v.Visible = false end
+    Pages[page].Visible = true
+end
+
+SideButton("Home",1).MouseButton1Click:Connect(function() Switch("Home") end)
+SideButton("Main",2).MouseButton1Click:Connect(function() Switch("Main") end)
+SideButton("Auto",3).MouseButton1Click:Connect(function() Switch("Automatically") end)
+SideButton("Misc",4).MouseButton1Click:Connect(function() Switch("Misc") end)
+SideButton("Settings",5).MouseButton1Click:Connect(function() Switch("Settings") end)
+
+-- =====================
+-- HOME
+-- =====================
+local homeText = Instance.new("TextLabel", Home)
+homeText.Size = UDim2.new(1,0,1,0)
+homeText.Text = "Survive Lava for Brainrot\nSimple Hub"
+homeText.TextColor3 = Color3.new(1,1,1)
+homeText.BackgroundTransparency = 1
+homeText.TextScaled = true
+
+-- =====================
+-- MAIN (Fly & Speed)
+-- =====================
+local FlyBtn = Instance.new("TextButton", Main)
+FlyBtn.Size = UDim2.new(0,160,0,45)
+FlyBtn.Position = UDim2.new(0,20,0,20)
+FlyBtn.Text = "Fly : OFF"
+FlyBtn.BackgroundColor3 = Color3.fromRGB(60,60,60)
+FlyBtn.TextColor3 = Color3.new(1,1,1)
+
+FlyBtn.MouseButton1Click:Connect(function()
+    if typeof(StartFly) ~= "function" then
+        warn("Fly system belum aktif")
+        return
+    end
+
+    Fly = not Fly
+    FlyBtn.Text = Fly and "Fly : ON" or "Fly : OFF"
+
+    if Fly then
+        StartFly()
+    else
+        StopFly()
+    end
+end)
+
+-- =====================
+-- AUTO
+-- =====================
+local AutoJumpBtn = Instance.new("TextButton", Auto)
+AutoJumpBtn.Size = UDim2.new(0,180,0,45)
+AutoJumpBtn.Position = UDim2.new(0,20,0,20)
+AutoJumpBtn.Text = "Auto Jump : OFF"
+AutoJumpBtn.BackgroundColor3 = Color3.fromRGB(60,60,60)
+AutoJumpBtn.TextColor3 = Color3.new(1,1,1)
+
+AutoJumpBtn.MouseButton1Click:Connect(function()
+    _G.AutoJump = not _G.AutoJump
+    AutoJumpBtn.Text = _G.AutoJump and "Auto Jump : ON" or "Auto Jump : OFF"
+end)
+
+-- =====================
+-- MISC
+-- =====================
+local SpeedBtn = Instance.new("TextButton", Misc)
+SpeedBtn.Size = UDim2.new(0,180,0,45)
+SpeedBtn.Position = UDim2.new(0,20,0,20)
+SpeedBtn.Text = "Speed x2"
+SpeedBtn.BackgroundColor3 = Color3.fromRGB(60,60,60)
+SpeedBtn.TextColor3 = Color3.new(1,1,1)
+
+SpeedBtn.MouseButton1Click:Connect(function()
+    if _G.Speed == 30 then
+        _G.Speed = 60
+        SpeedBtn.Text = "Speed x2 : ON"
+    else
+        _G.Speed = 30
+        SpeedBtn.Text = "Speed x2 : OFF"
+    end
+end)
+
+-- =====================
+-- SETTINGS
+-- =====================
+local close = Instance.new("TextButton", Settings)
+close.Size = UDim2.new(0,120,0,40)
+close.Position = UDim2.new(0,20,0,20)
+close.Text = "Close UI"
+close.BackgroundColor3 = Color3.fromRGB(150,50,50)
+close.TextColor3 = Color3.new(1,1,1)
+
+close.MouseButton1Click:Connect(function()
+    ScreenGui:Destroy()
+end)
+-- =====================
+-- FLOATING BUTTON (SHOW / HIDE UI)
+-- =====================
+local Float = Instance.new("TextButton", ScreenGui)
+Float.Size = UDim2.new(0,55,0,55)
+Float.Position = UDim2.new(1,-70,0.5,-30)
+Float.Text = "🎈"
+Float.TextScaled = true
+Float.BackgroundColor3 = Color3.fromRGB(200,60,60)
+Float.TextColor3 = Color3.new(1,1,1)
+Float.BorderSizePixel = 0
+Float.Active = true
+Float.Draggable = true
+Float.ZIndex = 10
+
+local open = true
+Float.MouseButton1Click:Connect(function()
+    open = not open
+    MainFrame.Visible = open
+end)
